@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest an improvement to mixing, effects or recording.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the mixing task and what is difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe how it should work. RIMVO keeps all processing on the device, so features that need uploads or remote services are out of scope.
+    validations:
+      required: true

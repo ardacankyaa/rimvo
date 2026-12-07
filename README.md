@@ -138,7 +138,7 @@ Please report security problems privately as described in [SECURITY.md](SECURITY
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run and the release steps.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run and the release steps, and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

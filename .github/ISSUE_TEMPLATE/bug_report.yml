@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem in RIMVO.
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the deck, control or menu you used and the order of actions.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, operating system, device (desktop or phone) and whether you used the hosted site or a local build.
+    validations:
+      required: true
+  - type: textarea
+    id: audio
+    attributes:
+      label: Audio file
+      description: If a specific file triggers the problem, give its format (MP3, WAV or FLAC), length and sample rate. Do not attach music you do not have the right to share.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or console output
