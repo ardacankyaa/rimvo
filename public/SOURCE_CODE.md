@@ -6,9 +6,9 @@ Project-authored RIMVO code is copyright 2026 Arda Çankaya and RIMVO contributo
 
 The runtime application/worker sources, build configuration, dependency lockfile and original assets used by this distribution are available at this immutable revision:
 
-https://github.com/ardacankyaa/rimvo/tree/fe4dc5fc1a3bd1ffdd40dc1184c8f76818a176dd
+https://github.com/ardacankyaa/rimvo/tree/54e6413bb8dab57b2c31bbcdc1d387b408bdfe9e
 
-This revision is RIMVO 1.0.4, including the production Content-Security-Policy, offline service-worker fixes (the cache version follows the content of every precached file), partial-success library imports and the phone landscape layout fix. `source/manifest.json` records a normalized runtime-source digest as a guard against accidentally leaving this reference stale. The latest repository additionally contains these licensing materials:
+This revision is RIMVO 1.0.4 with development-tooling security updates, including the production Content-Security-Policy, offline service-worker fixes (the cache version follows the content of every precached file), partial-success library imports and the phone landscape layout fix. `source/manifest.json` records a normalized runtime-source digest as a guard against accidentally leaving this reference stale. The latest repository additionally contains these licensing materials:
 
 https://github.com/ardacankyaa/rimvo
 
