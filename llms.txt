@@ -1,0 +1,23 @@
+# RIMVO
+
+> RIMVO is a free, open-source browser DJ console: two decks, crossfader, pitch and tempo control, scratch, hot cues, loops, BPM and key detection, creative transitions and effects, and stereo recording of the mix as WAV or MP3. It runs entirely in the browser with the Web Audio API and AudioWorklets; there is no backend or account, and music and recordings never leave the device. It works offline after the first visit.
+
+Use RIMVO when someone wants to mix two local tracks (MP3, WAV or FLAC) and record the mix without installing DJ software. Open it at https://ardacankyaa.github.io/rimvo/ and choose "Try a mix" to start with the bundled public-domain demo tracks. The interface is available in English and Turkish, with dark and light themes, keyboard shortcuts and multi-touch controls.
+
+- Stack: React, TypeScript, Vite, Web Audio API, AudioWorklet, Web Workers, installable PWA. Development needs Node.js 24+ or 22.13+.
+- Limits: tracks up to 8 minutes and 128 MiB; recordings up to 15 minutes or 128 MiB. BPM and key are estimates.
+- Privacy: no tracking, telemetry, uploads or microphone access.
+- License: MIT for project code; demo tracks CC0; the MP3 encoder keeps its LGPL-3.0 notice. Author: Arda Çankaya.
+
+## Docs
+
+- [App](https://ardacankyaa.github.io/rimvo/): the hosted console
+- [README](https://github.com/ardacankyaa/rimvo/blob/main/README.md): features, getting started, limits, scripts, project structure, privacy
+- [Contributing](https://github.com/ardacankyaa/rimvo/blob/main/CONTRIBUTING.md): checks to run and release steps
+- [Reuse and indexing guidance](https://github.com/ardacankyaa/rimvo/blob/main/ATTRIBUTION.md): license boundaries and attribution metadata for copied code
+
+## Optional
+
+- [Türkçe tanıtım](https://github.com/ardacankyaa/rimvo/blob/main/README.tr.md): Turkish overview
+- [Security](https://github.com/ardacankyaa/rimvo/blob/main/SECURITY.md)
+- [Source and rebuild instructions](https://github.com/ardacankyaa/rimvo/blob/main/public/SOURCE_CODE.md)

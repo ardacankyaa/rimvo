@@ -2,7 +2,7 @@
 
 > **Rhythm meets volume.** A minimalist, local-first browser DJ console for two-track mixing, creative transitions, and stereo recording with WAV and MP3 downloads.
 
-[MIT license](LICENSE)
+[MIT license](LICENSE) · **English** · [Türkçe](README.tr.md)
 
 **[Open RIMVO in your browser](https://ardacankyaa.github.io/rimvo/)** — no installation or local server needed. Choose **Try a mix** to start with the bundled demo tracks, or add your own music.
 
