@@ -1,4 +1,7 @@
-# RIMVO
+<h1>
+  <img src="public/brand/rimvo-mark-128.png" width="64" height="40" alt="">
+  RIMVO
+</h1>
 
 > **Rhythm meets volume.** A minimalist, local-first browser DJ console for two-track mixing, creative transitions, and stereo recording with WAV and MP3 downloads.
 
