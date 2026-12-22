@@ -329,13 +329,10 @@ export class BrowserAudioEngine implements AudioEngine {
         strip.setEqDb('high', deck.eqDb.high);
         strip.setFilter(deck.filterValue);
         strip.setVolume(deck.volume);
-        strip.setFx({ type: 'delay', ...deck.fx.delay });
-        strip.setFx({ type: 'reverb', ...deck.fx.reverb });
-        strip.setFx({ type: 'drive', ...deck.fx.drive });
-        strip.setFx({ type: 'flanger', ...deck.fx.flanger });
-        strip.setFx({ type: 'tremolo', ...deck.fx.tremolo });
+        this.applyFx(strip, deck.fx);
         strip.setEffectiveBpm(deck.beatGrid ? deck.beatGrid.bpm * (1 + deck.tempoPercent / 100) : 120);
       }
+      graph.mixer.setCrossfaderCurve(this.snapshot.mixer.crossfaderCurve);
       graph.mixer.setCrossfader(this.snapshot.mixer.crossfader);
       graph.mixer.setMasterVolume(this.snapshot.mixer.masterVolume);
       this.publish();
@@ -541,9 +538,7 @@ export class BrowserAudioEngine implements AudioEngine {
       deck.cueSeconds = 0;
       deck.quantize = false;
       deck.sync = Object.freeze({ status: 'off', masterId: null, reason: null, phaseErrorSeconds: null });
-      deck.fx = this.defaultFx();
-      this.graph!.decks[id].setFx({ type: 'delay', ...deck.fx.delay });
-      this.graph!.decks[id].setFx({ type: 'reverb', ...deck.fx.reverb });
+      this.restoreDefaultFx(id);
       this.graph!.decks[id].setEffectiveBpm(120);
       this.installedPcmBytes = Math.max(0, this.installedPcmBytes - deck.installedPcmBytes);
       deck.installedPcmBytes = 0;
@@ -1338,6 +1333,21 @@ export class BrowserAudioEngine implements AudioEngine {
     });
   }
 
+  private applyFx(strip: AudioGraph['decks'][DeckId], fx: FxSnapshot): void {
+    strip.setFx({ type: 'delay', ...fx.delay });
+    strip.setFx({ type: 'reverb', ...fx.reverb });
+    strip.setFx({ type: 'drive', ...fx.drive });
+    strip.setFx({ type: 'flanger', ...fx.flanger });
+    strip.setFx({ type: 'tremolo', ...fx.tremolo });
+  }
+
+  /** Resets what the deck shows and what it sounds like together. */
+  private restoreDefaultFx(id: DeckId): void {
+    const fx = this.defaultFx();
+    this.decks[id].fx = fx;
+    this.applyFx(this.graph!.decks[id], fx);
+  }
+
   private breakSyncForSeek(id: DeckId): void {
     const own = this.decks[id];
     if (own.sync.status === 'active') {
@@ -1585,6 +1595,10 @@ export class BrowserAudioEngine implements AudioEngine {
         if (this.disposed) throw this.error('disposed', 'The audio engine has been disposed.', 'engine');
         await this.graph!.decks[id].resetFx();
         if (this.disposed) throw this.error('disposed', 'The audio engine has been disposed.', 'engine');
+        // Effects belong to the outgoing track. An empty deck keeps the ones it shows,
+        // so a restored session has them ready for its next track.
+        this.restoreDefaultFx(id);
+        deck.quantize = false;
         this.installedPcmBytes = Math.max(0, this.installedPcmBytes - previousBytes);
         deck.installedPcmBytes = 0;
         deck.installedLoadGeneration = 0;
@@ -1613,10 +1627,6 @@ export class BrowserAudioEngine implements AudioEngine {
       deck.scratchActive = false;
       deck.hotCues = Array(8).fill(null);
       deck.cueSeconds = 0;
-      deck.quantize = false;
-      deck.fx = this.defaultFx();
-      this.graph!.decks[id].setFx({ type: 'delay', ...deck.fx.delay });
-      this.graph!.decks[id].setFx({ type: 'reverb', ...deck.fx.reverb });
       this.graph!.decks[id].setEffectiveBpm(120);
       deck.sync = Object.freeze({ status: 'off', masterId: null, reason: null, phaseErrorSeconds: null });
       deck.error = null;
@@ -1648,9 +1658,7 @@ export class BrowserAudioEngine implements AudioEngine {
         deck.anchor = { frame: 0, contextFrame: clearAck.appliedFrame, playing: false, rate: 0 };
         await this.graph!.decks[id].resetFx();
         if (this.disposed) throw this.error('disposed', 'The audio engine has been disposed.', 'engine');
-        deck.fx = this.defaultFx();
-        this.graph!.decks[id].setFx({ type: 'delay', ...deck.fx.delay });
-        this.graph!.decks[id].setFx({ type: 'reverb', ...deck.fx.reverb });
+        this.restoreDefaultFx(id);
         this.graph!.decks[id].setEffectiveBpm(120);
         this.publish();
         if (this.disposed) throw this.error('disposed', 'The audio engine has been disposed.', 'engine');
@@ -1669,9 +1677,7 @@ export class BrowserAudioEngine implements AudioEngine {
       if (this.disposed || deck.installedLoadGeneration !== generation) return;
       await this.graph!.decks[id].resetFx();
       if (this.disposed || deck.installedLoadGeneration !== generation) return;
-      deck.fx = this.defaultFx();
-      this.graph!.decks[id].setFx({ type: 'delay', ...deck.fx.delay });
-      this.graph!.decks[id].setFx({ type: 'reverb', ...deck.fx.reverb });
+      this.restoreDefaultFx(id);
       this.graph!.decks[id].setEffectiveBpm(120);
       deck.beatGrid = null;
       deck.bpmAnalysis = Object.freeze({ status: 'idle', confidence: 0, candidates: Object.freeze([]) });

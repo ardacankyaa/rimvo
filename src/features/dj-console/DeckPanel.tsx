@@ -4,7 +4,7 @@ import {syncForMix} from './sync-action';
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { DeckId, DeckSnapshot } from '../../audio/types';
 import type { LibraryTrack } from '../../library/library';
-import { engine, getSnapshot } from '../../state/engine';
+import { engine, getSnapshot, isDeckPlaying } from '../../state/engine';
 import { LinearControl, ToggleButton } from '../../ui/ControlPrimitives';
 import { registerGesture } from '../../ui/gesture-registry';
 import { FxControls, type DeckFx, type FxWrite } from './FxPads';
@@ -140,7 +140,7 @@ export function DeckPanel({ id, deck, trackEntry, run, onError, onNotify, onLoad
   const [cueAuditioning, setCueAuditioning] = useState(false);
   const loaded = deck.track !== null;
   const trackRevision = deck.track?.revision ?? null;
-  const isPlaying = deck.status === 'playing';
+  const isPlaying = isDeckPlaying(deck);
   const playIsLatched = isPlaying && !cueAuditioning;
   const coverTitle = trackEntry?.title ?? deck.track?.name ?? t('Your track here');
   const coverArtist = trackEntry?.artist ?? (loaded ? t('Local audio file') : t('Add a file or pick from Library'));

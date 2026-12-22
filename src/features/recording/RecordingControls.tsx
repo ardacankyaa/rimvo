@@ -27,6 +27,7 @@ export function RecordingControls({ hasTracks }: { readonly hasTracks: boolean }
   const [format, setFormat] = useState<RecordingFormat>('wav');
   const [prepared, setPrepared] = useState<{ revision: number; format: RecordingFormat; blob: Blob } | null>(null);
   const [exportError, setExportError] = useState('');
+  const customName = useRef(false);
   const exportCache = useRef(new Map<RecordingFormat, Blob>());
   const cachedRevision = useRef(recording.revision);
   const dialog = useRef<HTMLDialogElement>(null), opener = useRef<HTMLButtonElement>(null), closeButton = useRef<HTMLButtonElement>(null);
@@ -98,7 +99,8 @@ export function RecordingControls({ hasTracks }: { readonly hasTracks: boolean }
   }
   async function start(): Promise<void> {
     dropPreview(); setPrepared(null); setError(''); setNotice(''); setReplacePending(false);
-    try { await engine.startRecording(); setRequestedSave(false); setOpen(false); }
+    // Date a take from its own start, not from when the console opened.
+    try { await engine.startRecording(); if (!customName.current) setName(defaultName()); setRequestedSave(false); setOpen(false); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); setOpen(true); }
   }
   async function stop(): Promise<void> {
@@ -181,7 +183,7 @@ export function RecordingControls({ hasTracks }: { readonly hasTracks: boolean }
           <button type="button" onClick={() => { setNamedSave(true); requestAnimationFrame(() => nameInput.current?.focus()); }}>{t("Save as…")}</button>
           {hasShare && <button type="button" disabled={!exportBlob} onClick={() => { void saveToFiles(); }}>{t("Save to Files / Share")}</button>}</div>
         {namedSave && <form className="recording-name" onSubmit={event => { event.preventDefault(); save(); }}><label htmlFor="recording-name">{t("Version name")}</label>
-          <input ref={nameInput} id="recording-name" value={name} maxLength={80} onChange={event => setName(event.target.value)} autoComplete="off" />
+          <input ref={nameInput} id="recording-name" value={name} maxLength={80} onChange={event => { customName.current = true; setName(event.target.value); }} autoComplete="off" />
           <span>{recordingFilename(name, version, format)}</span><button type="submit" disabled={!exportBlob}>{t("Download version")}</button></form>}
         {discardPending ? <div className="recording-replace" role="group" aria-label={t("Confirm recording deletion")}><p>{t("Discard this unsaved recording?")}</p><p>{t("You cannot undo this. Save the take first if you want to keep it.")}</p><button type="button" onClick={() => resetTake(false)}>{t("Discard permanently")}</button><button type="button" autoFocus onClick={() => setDiscardPending(false)}>{t("Keep take")}</button></div> : replacePending ? <div className="recording-replace" role="group" aria-label={t("Keep or replace the unsaved take")}><p>{t("This take has not been saved.")}</p>
           <button type="button" disabled={!exportBlob} onClick={save}>{t("Save this take")}</button><button type="button" onClick={() => resetTake(true)}>{t("Discard & prepare new")}</button>

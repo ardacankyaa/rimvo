@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeckId, DeckSnapshot, HotCueIndex } from '../audio/types';
 import { engine, getSnapshot } from '../state/engine';
 import { addLocalFiles, ensureDemoTracks, findLibraryTrackForFile, getLibrarySnapshot, loadLibraryTrack } from '../library/library';
-import { deleteSession, InvalidSessionError, readSession, subscribeToSessionChanges, writeSession, type SavedSession, type SessionDeck } from './session-store';
+import { deleteSession, hasSavedSession, InvalidSessionError, readSession, subscribeToSessionChanges, writeSession, type SavedSession, type SessionDeck } from './session-store';
 import { t } from '../i18n';
 import { useWorkspacePopover } from '../ui/workspace-popover';
 
@@ -29,10 +29,9 @@ export function SessionControls({ assignments, onRestored }: { assignments: Assi
   const refreshSaved = useCallback(async () => {
     const version = ++readState.current.version;
     try {
-      const latest = await readSession();
+      const saved = await hasSavedSession();
       if (version !== readState.current.version) return;
-      // Keep only availability, rather than retaining up to 256 MiB of media in UI state.
-      updateSavedStatus(latest ? 'available' : 'missing'); setReadError('');
+      updateSavedStatus(saved ? 'available' : 'missing'); setReadError('');
     } catch (cause) {
       if (version !== readState.current.version) return;
       updateSavedStatus(cause instanceof InvalidSessionError ? 'invalid' : 'unavailable');

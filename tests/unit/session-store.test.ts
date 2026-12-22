@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAudioEngine } from '../../src/audio/public';
-import { deleteSession, InvalidSessionError, readSession, validateSession, writeSession, type SavedSession } from '../../src/session/session-store';
+import { deleteSession, hasSavedSession, InvalidSessionError, readSession, validateSession, writeSession, type SavedSession } from '../../src/session/session-store';
 
 function session(): SavedSession {
   const snapshot = createAudioEngine().getSnapshot();
@@ -110,4 +110,36 @@ it('still reads sessions saved with inline binary media', async () => {
   const value = session();
   await withStore('readwrite', store => store.put({ ...value, mediaEncoding: 'array-buffer-v1', tracks: [], recording: new TextEncoder().encode('inline take').buffer, recordingType: 'audio/wav' }, 'latest'));
   expect(await (await readSession())?.recording?.text()).toBe('inline take');
+});
+it('reports a usable save without reading its audio', async () => {
+  expect(await hasSavedSession()).toBe(false);
+  await writeSession(withTrack('status'));
+  const get = vi.spyOn(IDBObjectStore.prototype, 'get');
+  expect(await hasSavedSession()).toBe(true);
+  expect(get.mock.calls.map(([key]) => key)).toEqual(['latest']);
+});
+it('reports missing media, damaged controls and unknown versions as an invalid save', async () => {
+  await writeSession(withTrack('gone'));
+  const record = await withStore('readonly', store => store.get('latest')) as Record<string, unknown>;
+  for (const damaged of [{ ...record, version: 999 }, { ...record, mixer: null }, { ...record, recording: { key: 'latest', bytes: 1 } }]) {
+    await withStore('readwrite', store => store.put(damaged, 'latest'));
+    await expect(hasSavedSession()).rejects.toBeInstanceOf(InvalidSessionError);
+  }
+  await withStore('readwrite', store => store.put(record, 'latest'));
+  await withStore('readwrite', store => store.delete((record.recording as { key: string }).key));
+  await expect(hasSavedSession()).rejects.toBeInstanceOf(InvalidSessionError);
+});
+it('recognises saves in the earlier inline format', async () => {
+  const value = session();
+  await withStore('readwrite', store => store.put({ ...value, mediaEncoding: 'array-buffer-v1', tracks: [], recording: null, recordingType: '' }, 'latest'));
+  expect(await hasSavedSession()).toBe(true);
+});
+it('clears media abandoned by an interrupted save, but not a save still in progress', async () => {
+  const old = 'media:' + (Date.now() - 48 * 60 * 60 * 1000).toString(36) + '-aaaa:0', recent = 'media:' + Date.now().toString(36) + '-bbbb:0';
+  await withStore('readwrite', store => { store.put(new ArrayBuffer(4), old); store.put(new ArrayBuffer(4), recent); });
+  await writeSession(withTrack('current'));
+  const keys = await storedKeys();
+  expect(keys).not.toContain(old);
+  expect(keys).toContain(recent);
+  expect(await (await readSession())?.tracks[0].file?.text()).toBe('current');
 });

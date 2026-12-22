@@ -5,6 +5,9 @@ import { t } from '../../i18n';
 import { useWorkspacePopover } from '../../ui/workspace-popover';
 
 type OutputDevices = MediaDevices & { selectAudioOutput?: () => Promise<MediaDeviceInfo> };
+const hiddenOutputs = 'This browser hides separate outputs until microphone access is allowed for this site in the browser’s site settings. RIMVO never asks for or uses the microphone.';
+/** Outputs the listener can really choose. Without permission Chromium lists one nameless entry with no id. */
+const separateOutputs = (list: readonly MediaDeviceInfo[]) => list.filter(device => device.kind === 'audiooutput' && device.deviceId && !['default', 'communications'].includes(device.deviceId));
 export function HeadphoneControls() {
   const { open, panelId, openerRef, panelRef, toggle, close } = useWorkspacePopover();
   const [active, setActive] = useState(false), [busy, setBusy] = useState(false);
@@ -17,7 +20,7 @@ export function HeadphoneControls() {
   useEffect(() => {
     const media = navigator.mediaDevices;
     if (!media) return;
-    const refresh = () => { void media.enumerateDevices().then(list => { const outputs = list.filter(device => device.kind === 'audiooutput' && !['default', 'communications'].includes(device.deviceId)); setDevices(outputs); if (audio.current?.sinkId && !outputs.some(device => device.deviceId === audio.current?.sinkId)) { audio.current.pause(); audio.current.srcObject = null; audio.current = null; engine.stopHeadphoneMonitoring(); setActive(false); setCue({ A: false, B: false }); setNotice('Headphone output disconnected. Choose another output.'); } }).catch(() => setNotice('Audio outputs could not be listed.')); };
+    const refresh = () => { void media.enumerateDevices().then(list => { const outputs = separateOutputs(list); setDevices(outputs); if (audio.current?.sinkId && !outputs.some(device => device.deviceId === audio.current?.sinkId)) { audio.current.pause(); audio.current.srcObject = null; audio.current = null; engine.stopHeadphoneMonitoring(); setActive(false); setCue({ A: false, B: false }); setNotice('Headphone output disconnected. Choose another output.'); } }).catch(() => setNotice('Audio outputs could not be listed.')); };
     refresh(); media.addEventListener('devicechange', refresh); return () => media.removeEventListener('devicechange', refresh);
   }, []);
   async function choose() {
@@ -25,7 +28,7 @@ export function HeadphoneControls() {
     try {
       const media = navigator.mediaDevices as OutputDevices;
       if (media?.selectAudioOutput) { const device = await media.selectAudioOutput(); setOutput(device.deviceId); setDevices(current => current.some(item => item.deviceId === device.deviceId) ? current : [...current, device]); }
-      else { const outputs = (await media.enumerateDevices()).filter(device => device.kind === 'audiooutput' && !['default', 'communications'].includes(device.deviceId)); setDevices(outputs); if (outputs.length) setOutput(outputs[0].deviceId); else setNotice('No separate output is available. Connect headphones or an audio interface and allow speaker selection in a supporting browser.'); }
+      else { const list = await media.enumerateDevices(), outputs = separateOutputs(list); setDevices(outputs); if (outputs.length) setOutput(outputs[0].deviceId); else if (list.some(device => device.kind === 'audiooutput' && !device.deviceId)) setNotice(hiddenOutputs); else setNotice('No separate output is available. Connect headphones or an audio interface and allow speaker selection in a supporting browser.'); }
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   }

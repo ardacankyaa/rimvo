@@ -2,8 +2,8 @@
   "format": 1,
   "applicationSource": {
     "repository": "https://github.com/ardacankyaa/rimvo",
-    "commit": "54e6413bb8dab57b2c31bbcdc1d387b408bdfe9e",
-    "runtimeSha256": "96beb4ef119cfbb7fca5f83227b29db8a9aadfb6980ac49c191108eb7f7b2b03",
+    "commit": "b41dabc04f9a48894db0f963c3e3d9c8b37288a1",
+    "runtimeSha256": "0bd76f4abacd80aa5d9c477b8172058b04b0b05dc2a71bfd9f45c0d66da1e6fa",
     "runtimeDigestFormat": "SHA-256 of sorted src/** regular files, index.html, vite.config.ts and package-lock.json; each relative POSIX path + NUL + UTF-8 content with CRLF normalized to LF + NUL"
   },
   "components": [

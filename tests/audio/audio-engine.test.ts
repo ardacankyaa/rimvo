@@ -888,6 +888,69 @@ describe('FX track lifecycle', () => {
   });
 });
 
+describe('Effects follow what the deck shows', () => {
+  const types = ['delay', 'reverb', 'drive', 'flanger', 'tremolo'] as const;
+  /** The settings each effect last received, which is what the listener hears. */
+  const heard = (id: 'A' | 'B') => {
+    const calls = vi.mocked(mocks.graphs[0].graph.decks[id].setFx).mock.calls.map(([setting]) => setting);
+    return Object.fromEntries(types.map(type => {
+      const values: Record<string, unknown> = { ...calls.filter(setting => setting.type === type).at(-1) };
+      delete values.type;
+      return [type, values];
+    }));
+  };
+  const allOn = [
+    { type: 'delay', enabled: true, wet: 0.3, feedback: 0.4, division: 0.5 },
+    { type: 'reverb', enabled: true, wet: 0.3 },
+    { type: 'drive', enabled: true, amount: 0.8 },
+    { type: 'flanger', enabled: true, amount: 0.7, rate: 2 },
+    { type: 'tremolo', enabled: true, amount: 0.6, rate: 5 },
+  ] as const;
+
+  it('turns every effect off for a replacement track and an unloaded deck', async () => {
+    const engine = createAudioEngine();
+    await engine.initializeFromGesture();
+    await engine.loadDeck('A', new Blob(['first']), { name: 'first.wav' });
+    for (const setting of allOn) engine.setFx('A', setting);
+    await engine.loadDeck('A', new Blob(['second']), { name: 'second.wav' });
+    expect(heard('A')).toEqual(engine.getSnapshot().decks.A.fx);
+    expect(types.some(type => engine.getSnapshot().decks.A.fx[type].enabled)).toBe(false);
+    for (const setting of allOn) engine.setFx('A', setting);
+    await engine.unloadDeck('A');
+    expect(heard('A')).toEqual(engine.getSnapshot().decks.A.fx);
+    expect(types.some(type => engine.getSnapshot().decks.A.fx[type].enabled)).toBe(false);
+    await engine.dispose();
+  });
+
+  it('keeps effects and quantize restored on an empty deck for its next track', async () => {
+    const engine = createAudioEngine();
+    await engine.initializeFromGesture();
+    for (const setting of allOn) engine.setFx('B', setting);
+    engine.setQuantize('B', true);
+    const restored = engine.getSnapshot().decks.B.fx;
+    await engine.loadDeck('B', new Blob(['next']), { name: 'next.wav' });
+    expect(engine.getSnapshot().decks.B.fx).toEqual(restored);
+    expect(heard('B')).toEqual(restored);
+    expect(engine.getSnapshot().decks.B.quantize).toBe(true);
+    await engine.dispose();
+  });
+});
+
+describe('Mixer settings chosen before audio starts', () => {
+  it('applies the crossfader curve together with the other mixer controls', async () => {
+    const engine = createAudioEngine();
+    engine.setCrossfaderCurve('cut');
+    engine.setCrossfader(0.2);
+    engine.setMasterVolume(0.7);
+    await engine.initializeFromGesture();
+    const mixer = mocks.graphs[0].graph.mixer;
+    expect(mixer.setCrossfaderCurve).toHaveBeenLastCalledWith('cut');
+    expect(mixer.setCrossfader).toHaveBeenLastCalledWith(0.2);
+    expect(mixer.setMasterVolume).toHaveBeenLastCalledWith(0.7);
+    await engine.dispose();
+  });
+});
+
 describe('BPM installation', () => {
   it('uses uncertain BPM for an unquantized loop and tempo sync without claiming phase alignment',async()=>{
     mocks.analyzeWaveformInWorker.mockImplementation(async(channels:Float32Array[])=>({channels,waveform,bpmAnalysis:{status:'complete',confidence:.6,candidates:[{bpm:120,firstBeatSeconds:0,confidence:.6}],tempoRange:{minimum:119.5,maximum:120.5,sections:5}}}));

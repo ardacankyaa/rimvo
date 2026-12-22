@@ -15,7 +15,8 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:5180', trace: 'retain-on-failure' },
+  // The app follows the browser language on a first visit; these tests read English.
+  use: { baseURL: 'http://localhost:5180', locale: 'en-US', trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', testIgnore: production, use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', testIgnore: production, use: { ...devices['Desktop Safari'] } },

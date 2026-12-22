@@ -3,7 +3,11 @@ import { english, turkish } from './tr';
 
 export type Language = 'en' | 'tr';
 let language: Language = 'en';
-try { if (localStorage.getItem('rimvo-language') === 'tr') language = 'tr'; } catch { /* Session-only language remains usable. */ }
+try {
+  const saved = localStorage.getItem('rimvo-language');
+  // A first visit follows the browser; the language menu decides from then on.
+  if (saved === 'tr' || (saved === null && typeof document !== 'undefined' && /^tr\b/i.test(navigator.language))) language = 'tr';
+} catch { /* Session-only language remains usable. */ }
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 export const getLanguage = () => language;
@@ -66,8 +70,18 @@ export function t<T>(value: T): T {
   const dynamic = text.match(/^(Load|Reload|Replace) ([AB]): (.+)$/);
   if (dynamic) return `${turkish[dynamic[1]] ?? ({Reload:'Yeniden yükle'} as Record<string,string>)[dynamic[1]]} ${dynamic[2]}: ${dynamic[3]}` as T;
   const step = text.match(/^Step (\d+) of 3$/); if (step) return `Adım ${step[1]} / 3` as T;
+  const loadedFirst = text.match(/^Loaded “(.+)” into Deck ([AB])\. Add the remaining (\d+) files? through Library → Add music, or drop them in Library\.$/s);
+  if (loadedFirst) return `“${loadedFirst[1]}” ${loadedFirst[2]} kanalına yüklendi. Kalan ${loadedFirst[3]} dosyayı Kütüphane → Müzik ekle ile ekle veya Kütüphane alanına bırak.` as T;
+  const replace = text.match(/^Replace ([AB]) with (.+)$/s); if (replace) return `${replace[1]} kanalındaki parçayı ${replace[2]} ile değiştir` as T;
+  const jump = text.match(/^Jump to ([\d:.]+)$/); if (jump) return `${jump[1]} konumuna atla` as T;
+  const position = text.match(/^([\d:.]+) of ([\d:.]+), (\d) times zoom$/); if (position) return `${position[1]} / ${position[2]}, ${position[3]} kat yakınlaştırma` as T;
+  const zoom = text.match(/^(\d)× · Waveform zoom \dx ([AB])$/); if (zoom) return `${zoom[1]}× · Dalga biçimi yakınlaştırma ${zoom[1]}x ${zoom[2]}` as T;
+  const panel = text.match(/^Deck ([AB]) (tools|adjustments)$/); if (panel) return `${panel[1]} kanalı ${panel[2] === 'tools' ? 'araçları' : 'ayarları'}` as T;
+  const cover = text.match(/^(.+) (artwork|cover)$/s); if (cover) return `${cover[1]} ${cover[2] === 'artwork' ? 'görseli' : 'kapağı'}` as T;
   const loaded = text.match(/^Loaded (.+) into Deck ([AB])\.$/); if (loaded) return `${loaded[1]}, ${loaded[2]} kanalına yüklendi.` as T;
   const loading = text.match(/^Loading (.+) into Deck ([AB])…$/); if (loading) return `${loading[1]}, ${loading[2]} kanalına yükleniyor…` as T;
+  const loop = text.match(/^Loop (\d+(?:\/\d+)?) beats? ([AB])$/); if (loop) return `${loop[1]} vuruşluk döngü ${loop[2]}` as T;
+  const division = text.match(/^([¼½1]) beat · Delay division (\d(?:\/\d)?) beat ([AB])$/); if (division) return `${division[1]} vuruş · Yankı bölümü ${division[2]} vuruş ${division[3]}` as T;
   const beats = text.match(/^(\d+(?:\/\d+)?) beats?$/); if (beats) return `${beats[1]} vuruş` as T;
   const cue = text.match(/^(Hot cue|Clear hot cue) (\d+) ([AB])(.*)$/); if (cue) return `${cue[1] === 'Hot cue' ? 'Hot cue' : 'Hot cue temizle'} ${cue[2]} ${cue[3]}${cue[4].replace(/ Set$/, ' Belirle')}` as T;
   const target = text.match(/^(Load into|Loaded in) ([AB])$/); if (target) return `${target[2]} kanalına ${target[1] === 'Load into' ? 'yükle' : 'yüklendi'}` as T;
