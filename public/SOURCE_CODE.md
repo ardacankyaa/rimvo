@@ -6,9 +6,9 @@ Project-authored RIMVO code is copyright 2026 Arda Çankaya and RIMVO contributo
 
 The runtime application/worker sources, build configuration, dependency lockfile and original assets used by this distribution are available at this immutable revision:
 
-https://github.com/ardacankyaa/rimvo/tree/54e6413bb8dab57b2c31bbcdc1d387b408bdfe9e
+https://github.com/ardacankyaa/rimvo/tree/b41dabc04f9a48894db0f963c3e3d9c8b37288a1
 
-This revision is RIMVO 1.0.4 with development-tooling security updates, including the production Content-Security-Policy, offline service-worker fixes (the cache version follows the content of every precached file), partial-success library imports and the phone landscape layout fix. `source/manifest.json` records a normalized runtime-source digest as a guard against accidentally leaving this reference stale. The latest repository additionally contains these licensing materials:
+This revision is RIMVO 1.0.4 with later fixes and development-tooling security updates (Vite 8.4.5). Since the previous pinned revision it adds playback fixes (tempo after cancelled scratches, effects and crossfader state, a more accurate resampler), more tolerant ID3, FLAC and MP3 reading, lighter saved-session checks, steadier tap tempo, browser-language detection and further Turkish translations. It also includes the production Content-Security-Policy, offline service-worker fixes (the cache version follows the content of every precached file), partial-success library imports and the phone landscape layout fix. `source/manifest.json` records a normalized runtime-source digest as a guard against accidentally leaving this reference stale. The latest repository additionally contains these licensing materials:
 
 https://github.com/ardacankyaa/rimvo
 
