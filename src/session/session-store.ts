@@ -61,6 +61,14 @@ function readValue(db: IDBDatabase, key: string): Promise<unknown> {
     catch { reject(new SessionReadError('The saved session could not be read.')); }
   });
 }
+const mediaRange = () => IDBKeyRange.bound(MEDIA_PREFIX, MEDIA_PREFIX + '\uffff');
+function mediaRecordKeys(db: IDBDatabase): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const failure = () => new SessionReadError('The saved session could not be read.');
+    try { settle(db.transaction('sessions').objectStore('sessions').getAllKeys(mediaRange()), failure).then(keys => resolve(keys.map(String)), reject); }
+    catch { reject(failure()); }
+  });
+}
 function writeTransaction(db: IDBDatabase, failure: string, work: (store: IDBObjectStore) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
@@ -78,6 +86,11 @@ async function putMedia(db: IDBDatabase, key: string, blob: Blob): Promise<Media
   const buffer = await blob.arrayBuffer();
   await writeTransaction(db, SAVE_FAILED, store => { store.put(buffer, key); });
   return { key, bytes: buffer.byteLength };
+}
+/** Media left by a save that never finished. A day's margin leaves a save still running in another tab alone. */
+function isAbandoned(key: string): boolean {
+  const savedAt = parseInt(key.slice(MEDIA_PREFIX.length).split('-')[0], 36);
+  return Number.isFinite(savedAt) && Date.now() - savedAt > 24 * 60 * 60 * 1000;
 }
 function mediaKeys(value: unknown): string[] {
   if (!value || typeof value !== 'object' || (value as { mediaEncoding?: unknown }).mediaEncoding !== 'media-records-v1') return [];
@@ -120,17 +133,23 @@ async function decodeMedia(db: IDBDatabase, value: unknown): Promise<unknown> {
 }
 
 export function validateSession(value: unknown): asserts value is SavedSession {
+  validateContents(value, media => media instanceof Blob ? media.size : undefined);
+}
+/** Checks a session whose media is held in any form; `bytesOf` returns undefined for media it does not recognise. */
+function validateContents(value: unknown, bytesOf: (media: unknown) => number | undefined): void {
   if (!value || typeof value !== 'object') throw new Error('The saved session is invalid.');
   const session = value as SavedSession;
   if (session.version !== 1 || !Number.isFinite(session.savedAt) || session.savedAt < 0 || !Array.isArray(session.tracks) || session.tracks.length > 200) throw new Error('The saved session version or track list is invalid.');
-  let size = session.recording instanceof Blob ? session.recording.size : 0;
-  if (session.recording !== null && !(session.recording instanceof Blob)) throw new Error('The saved recording is invalid.');
+  const recordingBytes = session.recording === null ? 0 : bytesOf(session.recording);
+  if (recordingBytes === undefined) throw new Error('The saved recording is invalid.');
+  let size = recordingBytes;
   const ids = new Set<string>();
   for (const track of session.tracks) {
+    const bytes = track?.file ? bytesOf(track.file) : 0;
     if (!track || typeof track.id !== 'string' || ids.has(track.id) || typeof track.name !== 'string' || !Number.isFinite(track.lastModified)
-      || (track.file !== null && (!(track.file instanceof Blob) || !track.file.size || track.file.size > 128 * 1024 * 1024))
+      || (track.file !== null && (!bytes || bytes > TRACK_BYTE_LIMIT))
       || (track.file === null && !['demo-after-hours', 'demo-open-circuit'].includes(track.id))) throw new Error('The saved session contains an invalid track.');
-    ids.add(track.id); size += track.file?.size ?? 0;
+    ids.add(track.id); size += bytes ?? 0;
   }
   if (size > SESSION_BYTE_LIMIT) throw new Error('Saved sessions are limited to 256 MiB. Remove some tracks or save the recording separately.');
   function number(value: unknown, min: number, max: number): void { if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw new Error('The saved session contains an invalid control value.'); }
@@ -204,6 +223,10 @@ export async function writeSession(session: SavedSession): Promise<void> {
     db.close();
     throw new Error(SAVE_FAILED, { cause });
   }
+  try {
+    const current = new Set(written), abandoned = (await mediaRecordKeys(db)).filter(key => !current.has(key) && isAbandoned(key));
+    if (abandoned.length) await writeTransaction(db, SAVE_FAILED, sessions => { for (const key of abandoned) sessions.delete(key); });
+  } catch { /* The save itself is complete; the next one tries again. */ }
   db.close();
   notifySessionChanged();
 }
@@ -221,13 +244,41 @@ export async function readSession(): Promise<SavedSession | null> {
     }
   } finally { db.close(); }
 }
+/**
+ * Whether a usable save exists, without loading its audio. The console asks on
+ * every focus, and a save can hold 256 MiB.
+ */
+export async function hasSavedSession(): Promise<boolean> {
+  const db = await openDatabase();
+  let stored: unknown;
+  try {
+    stored = await readValue(db, 'latest');
+    if (stored === undefined || stored === null) return false;
+    if ((stored as { mediaEncoding?: unknown }).mediaEncoding === 'media-records-v1') {
+      try {
+        validateContents(stored, media => {
+          const ref = media as Partial<MediaRef>;
+          return typeof ref.key === 'string' && ref.key.startsWith(MEDIA_PREFIX) && Number.isSafeInteger(ref.bytes) && ref.bytes! >= 0 ? ref.bytes : undefined;
+        });
+        const saved = new Set(await mediaRecordKeys(db));
+        if (mediaKeys(stored).some(key => !saved.has(key))) throw new Error('The saved audio is missing or invalid.');
+      } catch (cause) {
+        if (cause instanceof SessionReadError) throw new Error(cause.message, { cause });
+        throw new InvalidSessionError(cause);
+      }
+      return true;
+    }
+  } finally { db.close(); }
+  // Earlier saves hold their media inline, so there is nothing lighter to read.
+  return await readSession() !== null;
+}
 export async function deleteSession(): Promise<void> {
   const db = await openDatabase();
   try {
     // Removing every media record also clears any left by an interrupted save.
     await writeTransaction(db, 'The saved session could not be deleted.', sessions => {
       sessions.delete('latest');
-      sessions.delete(IDBKeyRange.bound(MEDIA_PREFIX, MEDIA_PREFIX + '￿'));
+      sessions.delete(mediaRange());
     });
     notifySessionChanged();
   } finally { db.close(); }

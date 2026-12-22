@@ -239,13 +239,13 @@ export class DualDeckTransportKernel {
       deck.seekActive = false;
       deck.currentRate = deck.nominalRate;
     }
-    if (deck.currentRate === 0) deck.currentRate = deck.nominalRate;
+    // A cancelled scratch or an interrupted tempo ramp can leave another rate
+    // behind. Glide back while the deck is audible, otherwise start at the set tempo.
+    if (!deck.transportRunning || deck.outputGain === 0 || deck.currentRate === 0) deck.currentRate = deck.nominalRate;
     deck.targetRate = deck.nominalRate;
-    deck.rateRampRemaining = 0;
+    deck.rateRampRemaining = deck.currentRate === deck.nominalRate ? 0 : this.tempoRampFrames;
     deck.scratchActive = false;
     deck.playing = true;
-    deck.targetRate = deck.nominalRate;
-    if (deck.currentRate === 0) deck.currentRate = deck.nominalRate;
     deck.transportRunning = true;
     deck.pauseAfterFade = false;
     deck.clearPending = false;
@@ -562,7 +562,7 @@ export class DualDeckTransportKernel {
       const gainA = this.updateGain(deckA);
       const loopGainA = this.loopGain(deckA) * this.trackEndGain(deckA);
       const leftA = this.readBlendedChannel(deckA, 0) * loopGainA;
-      const rightA = this.readBlendedChannel(deckA, 1) * loopGainA;
+      const rightA = deckA.channels?.length === 1 ? leftA : this.readBlendedChannel(deckA, 1) * loopGainA;
       deckA.lastDryLeft = leftA;
       deckA.lastDryRight = rightA;
       outputs.A.left[outputStart + index] = this.finiteSample(leftA * gainA);
@@ -574,7 +574,7 @@ export class DualDeckTransportKernel {
       const gainB = this.updateGain(deckB);
       const loopGainB = this.loopGain(deckB) * this.trackEndGain(deckB);
       const leftB = this.readBlendedChannel(deckB, 0) * loopGainB;
-      const rightB = this.readBlendedChannel(deckB, 1) * loopGainB;
+      const rightB = deckB.channels?.length === 1 ? leftB : this.readBlendedChannel(deckB, 1) * loopGainB;
       deckB.lastDryLeft = leftB;
       deckB.lastDryRight = rightB;
       outputs.B.left[outputStart + index] = this.finiteSample(leftB * gainB);

@@ -65,6 +65,13 @@ function isTruncatedFrame(bytes: Uint8Array, offset: number, end: number): boole
   return header !== null && offset + header.frameBytes > end;
 }
 
+/** Where the zeros that some encoders and downloaders leave at the end of a file begin. */
+function zeroPaddingStart(bytes: Uint8Array, start: number, end: number): number {
+  let index = end;
+  while (index > start && bytes[index - 1] === 0) index -= 1;
+  return index;
+}
+
 function readUint32Le(bytes: Uint8Array, offset: number): number {
   return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16)) + bytes[offset + 3] * 0x1000000;
 }
@@ -118,11 +125,12 @@ export function scanMp3Frames(buffer: ArrayBuffer, maxDurationSeconds: number): 
   let lastAcceptedEnd = offset;
   let truncatedTail = false;
   const end = audioEnd(bytes, offset);
+  const padding = zeroPaddingStart(bytes, offset, end);
 
   while (offset < end) {
     const frame = parseFrame(bytes, offset, end);
     if (!frame) {
-      if (frames > 0 && offset === lastAcceptedEnd && isTruncatedFrame(bytes, offset, end)) {
+      if (frames > 0 && offset === lastAcceptedEnd && (isTruncatedFrame(bytes, offset, end) || offset >= padding)) {
         truncatedTail = true;
         break;
       }
@@ -136,7 +144,7 @@ export function scanMp3Frames(buffer: ArrayBuffer, maxDurationSeconds: number): 
 
     const nextOffset = offset + frame.frameBytes;
     const nextIsFrame = parseFrame(bytes, nextOffset, end) !== null;
-    const nextIsTail = nextOffset === end || isTruncatedFrame(bytes, nextOffset, end);
+    const nextIsTail = nextOffset === end || isTruncatedFrame(bytes, nextOffset, end) || nextOffset >= padding;
     if (!nextIsFrame && !nextIsTail) {
       offset += 1;
       resyncBudget += 1;

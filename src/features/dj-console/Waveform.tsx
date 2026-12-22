@@ -145,7 +145,7 @@ export function Waveform({ id, revision, waveform, durationSeconds, accent, disa
         if (view.step !== stepText) view.step = stepText;
         const nextValue = clamp(safePosition, start, end);
         if (!seeking.current && Math.abs(Number(view.value) - nextValue) > 0.0005) view.value = String(nextValue);
-        const rangeText = formatMediaTime(safePosition) + ' of ' + formatMediaTime(durationSeconds) + ', ' + scale + ' times zoom';
+        const rangeText = t(formatMediaTime(safePosition) + ' of ' + formatMediaTime(durationSeconds) + ', ' + scale + ' times zoom');
         if (view.getAttribute('aria-valuetext') !== rangeText) view.setAttribute('aria-valuetext', rangeText);
       }
       const clockText = '-' + formatMediaTime(Math.max(0, durationSeconds - safePosition)).replace(/\.\d+$/, '');
@@ -201,7 +201,7 @@ export function Waveform({ id, revision, waveform, durationSeconds, accent, disa
           context.lineWidth = 1;
           for (let beat = firstBeatIndex; beat <= lastBeatIndex; beat += stride) {
             const x = xFor(currentModel.grid.firstBeatSeconds + beat * beatSeconds);
-            context.strokeStyle = Math.abs(beat % 4) === 0 ? 'rgba(230,199,122,0.62)' : 'rgba(239,231,217,0.16)';
+            context.strokeStyle = Math.abs(beat % 4) === 0 ? (dark ? 'rgba(230,199,122,0.62)' : 'rgba(176,132,38,0.62)') : dark ? 'rgba(239,231,217,0.16)' : 'rgba(80,73,64,0.16)';
             context.beginPath(); context.moveTo(x + 0.5, 0); context.lineTo(x + 0.5, size.height); context.stroke();
           }
         }
@@ -215,7 +215,7 @@ export function Waveform({ id, revision, waveform, durationSeconds, accent, disa
           context.fillText(String(index + 1), x + 5, 12);
         });
         const playX = clamp(xFor(safePosition), 0, size.width);
-        context.fillStyle = '#F8F0E1';
+        context.fillStyle = dark ? '#F8F0E1' : '#2E2A24';
         context.fillRect(playX - 1, 0, 2, size.height);
       }
     };

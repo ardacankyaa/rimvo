@@ -110,3 +110,54 @@ describe('fractional loop resampling', () => {
     expect(Math.abs(module.readBandlimitedSample(source, start + 0.25, 1) - 0.2)).toBeGreaterThan(0.02);
   });
 });
+
+describe('resampling accuracy', () => {
+  it('keeps timing noise at least 80 dB below a 10 kHz tone at DJ tempos', async () => {
+    const module = await loadResampler();
+    if (!module?.readBandlimitedSample) throw new Error('Resampler unavailable');
+    const step = 2 * Math.PI * 10_000 / 48_000;
+    const tone = Float32Array.from({ length: 12_000 }, (_, frame) => 0.5 * Math.sin(step * frame));
+    for (const rate of [0.84, 0.97, 1.03, 1.16]) {
+      let signal = 0, expected = 0, cross = 0;
+      for (let index = 0; index < 8000; index += 1) {
+        const position = 200 + index * rate;
+        const wanted = 0.5 * Math.sin(step * position), read = module.readBandlimitedSample(tone, position, rate);
+        signal += read * read; expected += wanted * wanted; cross += read * wanted;
+      }
+      // Remove any level difference so only noise and distortion remain.
+      const noise = signal - cross * cross / expected;
+      expect(10 * Math.log10(signal / noise)).toBeGreaterThan(80);
+    }
+  });
+
+  it('reads continuously across whole frames and window edges', async () => {
+    const module = await loadResampler();
+    const read = module?.readBandlimitedSample;
+    if (!read) throw new Error('Resampler unavailable');
+    const tone = Float32Array.from({ length: 400 }, (_, frame) => Math.sin(2 * Math.PI * frame / 12));
+    for (const rate of [1, 1.16]) for (const frame of [31, 200, 367, 368]) {
+      expect(Math.abs(read(tone, frame, rate) - read(tone, frame - 1e-7, rate))).toBeLessThan(1e-5);
+    }
+    expect(read(tone, 123, 1)).toBeCloseTo(tone[123], 6);
+  });
+
+  it('stays on the last filter phase when a cursor rounds up to a whole frame', async () => {
+    const module = await loadResampler();
+    const read = module?.readBandlimitedSample;
+    if (!read) throw new Error('Resampler unavailable');
+    const source = new Float32Array(400).fill(0.5);
+    // Just below zero, the fraction above frame -1 rounds to exactly 1.
+    for (const position of [-1e-17, -Number.MIN_VALUE]) for (const rate of [1, 1.5, 2, -2, 4]) {
+      expect(read(source, position, rate)).toBeCloseTo(read(source, 0, rate), 6);
+      expect(read(source, position, rate, 0, 400)).toBeCloseTo(0.5, 5);
+    }
+  });
+
+  it('skips damaged samples instead of silencing the frames around them', async () => {
+    const module = await loadResampler();
+    if (!module?.readBandlimitedSample) throw new Error('Resampler unavailable');
+    const source = new Float32Array(400).fill(0.5);
+    source[210] = Number.NaN;
+    expect(module.readBandlimitedSample(source, 200.4, 1.03)).toBeCloseTo(0.5, 1);
+  });
+});

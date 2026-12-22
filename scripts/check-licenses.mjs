@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { normalize, root, runtimeDigest } from './source-digest.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const normalize = value => value.replace(/\r\n/g, '\n');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const manifest = JSON.parse(readFileSync(join(root, 'public/source/manifest.json'), 'utf8'));
 const distribution = join(root, process.argv.includes('--dist') ? 'dist' : 'public');
@@ -26,16 +24,5 @@ assert(readFileSync(join(distribution, 'SOURCE_CODE.md'), 'utf8').includes(manif
 assert(readFileSync(join(distribution, 'licenses/LGPL-3.0.txt'), 'utf8').includes('Combined Works.'), 'Missing full LGPL terms.');
 assert(readFileSync(join(distribution, 'licenses/GPL-3.0.txt'), 'utf8').includes('Corresponding Source'), 'Missing full GPL terms.');
 
-const runtimeFiles = [];
-function walk(directory) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) walk(path); else if (entry.isFile()) runtimeFiles.push(relative(root, path).replaceAll('\\', '/'));
-  }
-}
-walk(join(root, 'src'));
-runtimeFiles.push('index.html', 'vite.config.ts', 'package-lock.json');
-const digest = createHash('sha256');
-for (const path of runtimeFiles.sort()) digest.update(path + '\0').update(normalize(readFileSync(join(root, path), 'utf8'))).update('\0');
-assert(digest.digest('hex') === manifest.applicationSource.runtimeSha256, 'Runtime changed: update SOURCE_CODE.md and the application source commit/digest to the released source.');
+assert(runtimeDigest() === manifest.applicationSource.runtimeSha256, 'Runtime changed: update SOURCE_CODE.md and the application source commit/digest with npm run pin:source.');
 console.log(`Verified author/license notices, ${manifest.files.length} source/license files, and pinned runtime sources in ${relative(root, distribution)}.`);

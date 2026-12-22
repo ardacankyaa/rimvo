@@ -144,6 +144,17 @@ describe('local audio admission', () => {
       .rejects.toMatchObject({ code: 'file-too-large' });
   });
 
+  it('accepts zero padding after the last MP3 frame without changing the duration', async () => {
+    const mp3 = new Uint8Array(await (await fixture('m1-tone-440-mono-44100-cbr.mp3')).arrayBuffer());
+    const original = await inspectAudioBlob(new Blob([toArrayBuffer(mp3)]), options);
+    for (const [padding, tail] of [[6, 0], [20_000, 0], [20_000, 128]]) {
+      const padded = new Uint8Array(mp3.length + padding + tail);
+      padded.set(mp3);
+      if (tail) padded.set([0x54, 0x41, 0x47], mp3.length + padding);
+      expect(await inspectAudioBlob(new Blob([toArrayBuffer(padded)]), options)).toEqual(original);
+    }
+  });
+
   describe('MP3 trailing tags, truncated frames and ID3-wrapped FLAC', () => {
     const ascii = (value: string): Uint8Array => new TextEncoder().encode(value);
     const concat = (...parts: Uint8Array[]): Blob => new Blob(parts.map(part => toArrayBuffer(part)));

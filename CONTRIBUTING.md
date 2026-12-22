@@ -44,8 +44,8 @@ Guidelines:
 The distribution pins the exact source revision it was built from (`public/SOURCE_CODE.md` and `public/source/manifest.json`). When `src/`, `index.html`, `vite.config.ts` or `package-lock.json` change:
 
 1. Commit the change, but do not push yet.
-2. Update the commit and `runtimeSha256` in `public/source/manifest.json` and the commit link in `public/SOURCE_CODE.md` to that commit.
-3. Run `npm run check:licenses` (it reports a digest mismatch until step 2 is correct) and commit.
-4. Push both commits together. CI checks the pushed tip, so pushing the first commit alone fails its license check.
+2. Run `npm run pin:source`. It writes that commit and the runtime digest to `public/source/manifest.json` and `public/SOURCE_CODE.md`. Update the revision note in `SOURCE_CODE.md` if it no longer describes the release.
+3. Run `npm run check:licenses` and commit both files.
+4. Push both commits together. CI checks the pushed tip, so pushing the first commit alone fails its license check. Dependabot pull requests change only the lockfile and fail it for the same reason: check out the branch, run steps 2–4 and push.
 
 By contributing, you agree that your contribution is licensed under the project's [MIT license](LICENSE).

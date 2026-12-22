@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent } from 'react';
 import type { DeckId, HotCueIndex } from './audio/types';
-import { engine, getSnapshot, subscribe } from './state/engine';
+import { engine, getSnapshot, isDeckPlaying, subscribe } from './state/engine';
 import { createUiSnapshotReader } from './state/ui-snapshot';
 import { addLocalFiles, describeSkippedFiles, ensureDemoTracks, findLibraryTrackForFile, getLibrarySnapshot, loadLibraryTrack, removeLibraryTrack, skippedFileMessage, subscribeLibrary, updateLibraryTrack } from './library/library';
 import { DeckPanel, DeckTools, type DeckToolTab } from './features/dj-console/DeckPanel';
@@ -215,7 +215,7 @@ export default function App() {
         event.preventDefault();
         const deck = getSnapshot().decks[focusedDeck];
         if (!deck.track) return;
-        run(() => deck.status === 'playing' ? engine.pauseDeck(focusedDeck) : engine.playDeck(focusedDeck));
+        run(() => isDeckPlaying(deck) ? engine.pauseDeck(focusedDeck) : engine.playDeck(focusedDeck));
         return;
       }
       if (/^[1-8]$/.test(event.key)) {

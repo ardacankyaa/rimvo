@@ -326,6 +326,53 @@ describe('DualDeckTransportKernel signed rate and scratch', () => {
     kernel.dispose();
   });
 
+  it.each([
+    ['play', 1.7], ['play', -2], ['pause then play', 1.7], ['pause then play', -2],
+  ] as const)('returns to the set tempo when a held platter is cancelled by %s at rate %s', async (command, scratchRate) => {
+    const kernel = await createKernel();
+    if (!kernel?.beginScratch || !kernel.updateScratch || !kernel.endScratch || !kernel.setTempoPercent) throw new Error('Kernel unavailable');
+    kernel.installDeck('A', [new Float32Array(200_000).fill(0.25)], 36);
+    kernel.setTempoPercent('A', 5);
+    kernel.playDeck('A');
+    kernel.processInto(buffers(480), 0);
+    kernel.beginScratch('A');
+    kernel.updateScratch('A', 100_000, scratchRate);
+    kernel.processInto(buffers(240), 480);
+    // The engine ends the gesture and posts the button's command back to back.
+    kernel.endScratch('A');
+    let frame = 720;
+    if (command !== 'play') {
+      kernel.pauseDeck('A');
+      kernel.processInto(buffers(960), frame);
+      frame += 960;
+      expect(kernel.readPosition('A').playing).toBe(false);
+    }
+    kernel.playDeck('A');
+    kernel.processInto(buffers(960), frame);
+    expect(kernel.readPosition('A').rate).toBeCloseTo(1.05, 6);
+    const before = kernel.readPosition('A').frame;
+    kernel.processInto(buffers(4800), frame + 960);
+    expect(kernel.readPosition('A').frame - before).toBeCloseTo(4800 * 1.05, 3);
+    kernel.dispose();
+  });
+
+  it('finishes a tempo change that pause or play interrupted', async () => {
+    const kernel = await createKernel();
+    if (!kernel?.setTempoPercent) throw new Error('Kernel unavailable');
+    for (const pause of [false, true]) {
+      kernel.installDeck('A', [new Float32Array(200_000).fill(0.25)], 37);
+      kernel.playDeck('A');
+      kernel.processInto(buffers(480), 0);
+      kernel.setTempoPercent('A', 16);
+      kernel.processInto(buffers(120), 480);
+      if (pause) { kernel.pauseDeck('A'); kernel.processInto(buffers(960), 600); }
+      kernel.playDeck('A');
+      kernel.processInto(buffers(960), 1560);
+      expect(kernel.readPosition('A').rate).toBeCloseTo(1.16, 6);
+    }
+    kernel.dispose();
+  });
+
   it('parks stale scratch velocity within fifty milliseconds of the final update', async () => {
     const kernel = await createKernel();
     if (!kernel) return;

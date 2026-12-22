@@ -6,7 +6,7 @@ export interface LocalMetadata {
     readonly bpm?: number;
 }
 const declaredBpm = (value: string): number | undefined => { const n = Number(value.trim()); return Number.isFinite(n) && n >= 30 && n <= 300 ? n : undefined; };
-const LIMIT = 1024 * 1024, ART_LIMIT = 512 * 1024;
+const LIMIT = 1024 * 1024, TAG_LIMIT = 32 * 1024 * 1024, ART_LIMIT = 512 * 1024;
 const clean = (value: string, fallback: string, max = 160) => value.replace(/\p{Cc}/gu, '').trim().slice(0, max) || fallback;
 function text(bytes: Uint8Array, encoding = 3): string {
     try {
@@ -19,6 +19,8 @@ function text(bytes: Uint8Array, encoding = 3): string {
         return '';
     }
 }
+/** ID3 separates several values in one frame with a zero character. */
+const id3Text = (data: Uint8Array): string => text(data.slice(1), data[0]).split('\0').map(value => value.replace(/^\uFEFF/, '').trim()).filter(Boolean).join(', ');
 function syncSafe(bytes: Uint8Array, p: number): number {
     if (p + 4 > bytes.length || bytes.slice(p, p + 4).some(n => n > 127))
         return -1;
@@ -105,7 +107,13 @@ function parseComments(data: Uint8Array): Record<string, string> {
 export async function readTrackMetadata(file: File): Promise<LocalMetadata> {
     const fallback = clean(file.name.replace(/\.[^.]+$/, ''), 'Untitled track');
     let title = fallback, artist = 'Local track', image: Blob | null = null, duration: number | undefined, bpm: number | undefined;
-    const bytes = new Uint8Array(await file.slice(0, LIMIT).arrayBuffer());
+    let bytes = new Uint8Array(await file.slice(0, LIMIT).arrayBuffer());
+    // Large artwork can push a tag, or the text after it, past the first read.
+    // Reads a little ahead for whatever follows, but never beyond the limit.
+    const readable = Math.min(file.size, TAG_LIMIT);
+    const readTo = async (end: number): Promise<void> => {
+        if (end + 4 > bytes.length && end <= readable && bytes.length < readable) bytes = new Uint8Array(await file.slice(0, Math.min(readable, end + LIMIT)).arrayBuffer());
+    };
     if (text(bytes.slice(0, 4), 0) === 'RIFF' && text(bytes.slice(8, 12), 0) === 'WAVE') {
         const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         let q = 12, rate = 0, alignment = 0;
@@ -127,6 +135,7 @@ export async function readTrackMetadata(file: File): Promise<LocalMetadata> {
     }
     if (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51 && [3, 4].includes(bytes[3]) && bytes.length >= 10 && (bytes[5] & 0xc0) === 0) {
         const tagSize = syncSafe(bytes, 6);
+        await readTo(tagSize + 10);
         if (tagSize >= 0 && tagSize + 10 <= bytes.length) {
             let p = 10;
             const end = tagSize + 10;
@@ -141,11 +150,11 @@ export async function readTrackMetadata(file: File): Promise<LocalMetadata> {
                 const data = bytes.slice(p + 10, p + 10 + size);
                 if (flags === 0 && data.length) {
                     if (name === 'TIT2')
-                        title = clean(text(data.slice(1), data[0]), fallback);
+                        title = clean(id3Text(data), fallback);
                     if (name === 'TPE1')
-                        artist = clean(text(data.slice(1), data[0]), artist, 120);
+                        artist = clean(id3Text(data), artist, 120);
                     if (name === 'TBPM')
-                        bpm = declaredBpm(text(data.slice(1), data[0]));
+                        bpm = declaredBpm(id3Text(data));
                     if (name === 'APIC' && !image)
                         image = pictureId3(data);
                 }
@@ -162,6 +171,7 @@ export async function readTrackMetadata(file: File): Promise<LocalMetadata> {
             const header = bytes[p], type = header & 127;
             const size = bytes[p + 1] * 65536 + bytes[p + 2] * 256 + bytes[p + 3];
             p += 4;
+            await readTo(p + size);
             if (p + size > bytes.length)
                 break;
             const data = bytes.slice(p, p + size);

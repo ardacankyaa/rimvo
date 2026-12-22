@@ -1,4 +1,7 @@
 export const turkish: Record<string, string> = {
+  'This browser hides separate outputs until microphone access is allowed for this site in the browser’s site settings. RIMVO never asks for or uses the microphone.': 'Bu tarayıcı, site ayarlarından bu siteye mikrofon izni verilene kadar ayrı ses çıkışlarını gizler. RIMVO mikrofonu asla istemez ve kullanmaz.',
+  'Beat loop view': 'Vuruş döngüsü görünümü', 'Jump loop view': 'Vuruş atlama görünümü', 'Manual loop view': 'Özel döngü görünümü',
+  '−1 beat · Beat jump back 1 beat': '−1 vuruş · 1 vuruş geri atla', '+1 beat · Beat jump forward 1 beat': '+1 vuruş · 1 vuruş ileri atla',
   'A WAV chunk extends beyond the file.': 'WAV dosyasındaki bir bölüm dosya sınırını aşıyor.',
   'The WAV header is invalid.': 'WAV dosyasının başlığı geçersiz.',
   'The WAV format chunk is truncated.': 'WAV dosyasının biçim bilgisi eksik.',
